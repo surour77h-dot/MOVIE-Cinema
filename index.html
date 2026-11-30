@@ -575,7 +575,7 @@ body.selecting .view{padding-bottom:110px}
     'ليست في مكتبتك': 'not in your library', '✔ قائمة المشاهدة:': '✔ Watchlist:', 'أُضيفت إلى «قائمتي» ·': 'added to “My list” ·',
     'تم تعليم': 'Marked', '✓ تم تعليم': '✓ Marked', 'كمشاهَد': 'as watched', 'أُلغيت المشاهدة عن': 'Unmarked', 'أُزيل': 'Removed', 'أُضيف': 'Added', 'إلى قائمتي': 'to my list',
     '🗑️ حُذف': '🗑️ Removed', 'من المكتبة': 'from the library', '🗑️ حُذف من المكتبة': '🗑️ Removed from the library', 'تحديد الكل الظاهر (': 'Select all shown (',
-    '⭐ قيّمته (': '⭐ Rated (', '☆ لم أقيّمه (': '☆ Not rated (', '⭐ يحتاج تقييمي (': '⭐ Needs my rating (', '❓ تحتاج مطابقة (': '❓ Needs matching (',
+    '⭐ قيّمته (': '⭐ Rated (', '👁️⭐ شاهدته ولم أقيّمه (': '👁️⭐ Watched, not rated (', '☆ لم أقيّمه (': '☆ Not rated (', '⭐ يحتاج تقييمي (': '⭐ Needs my rating (', '❓ تحتاج مطابقة (': '❓ Needs matching (',
     'شاهدته (': 'watched (', 'آخر استيراد من IMDb': 'last IMDb import', '· لاستيراد تقييماتك من IMDb: ⚙️ الإعدادات': '· to import your IMDb ratings: ⚙️ Settings',
     '⭐ تقييمي': '⭐ My rating', 'تقييم': 'votes', 'صدر قبل': 'Released', 'الملف الحالي:': 'Current file:', 'استيراد': 'imported',
     '✔ تم (': '✔ Done (', 'MB). افتح التطبيق في الجهاز الآخر واضغط «استيراد المكتبة كاملة».': 'MB). Open the app on the other device and press “Import”.',
@@ -1395,7 +1395,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 /* سينماتيك حمد — core: state, router, home, sections, settings, background fetching */
 (function () {
   'use strict';
-  const VERSION = '1.9';
+  const VERSION = '2.0';
 
   const SECTIONS = [
     { key: 'foreign', label: 'الأفلام الأجنبية', ic: '🎞️', tv: false },
@@ -1800,6 +1800,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     const r = User.myRate[it.id]; if (r) return r;
     const m = App.m(it.id); return m && m.imdbId && User.imdbR[m.imdbId] ? User.imdbR[m.imdbId].r : 0;
   };
+  // watched but no rating of mine (works even before the first IMDb import)
+  App.watchedUnrated = it => it.type !== 'collection' && App.isWatched(it) && !App.myRating(it);
   App.needsRating = it => !!User.imdbAt && it.type !== 'collection' && App.isWatched(it) && !App.myRating(it);
   // open the film straight in the IMDb app (iPad / iPhone) without leaving empty browser tabs;
   // fall back to the website only when the app is not installed
@@ -2055,6 +2057,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     const needN = App.items.filter(it => it.sec === key && App.needsMatch(it)).length;
     const ratedN = App.items.filter(it => it.sec === key && App.myRating(it)).length;
     const unratedN = App.items.filter(it => it.sec === key).length - ratedN;
+    const wuN = App.items.filter(it => it.sec === key && App.watchedUnrated(it)).length;
     let all = App.items.filter(it => it.sec === key);
     const decades = [...new Set(all.map(it => decadeOf(App.year(it))).filter(Boolean))].sort((a, b) => b - a);
     const quals = [...new Set(all.map(it => it.quality).filter(Boolean))].sort((a, b) => (QRANK[b] || 0) - (QRANK[a] || 0));
@@ -2069,7 +2072,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         ${quals.length > 1 ? `<select id="fqual"><option value="">كل الجودات</option>${quals.map(q => `<option${st.qual === q ? ' selected' : ''}>${q}</option>`).join('')}</select>` : ''}
         ${genres.length ? `<select id="fgen"><option value="">كل الأنواع</option>${genres.map(g => `<option${st.genre === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select>` : ''}
         ${st.year ? `<button class="chip on" id="fyear">سنة ${st.year} ✕</button>` : ''}
-        <div class="seg" id="fw">${[['all', 'الكل'], ['seen', 'شاهدته'], ['unseen', 'لم أشاهده'], ['list', 'قائمتي']].concat([['rated', `⭐ قيّمته (${fmtNum(ratedN)})`], ['unrated', `☆ لم أقيّمه (${fmtNum(unratedN)})`]]).concat(needN || st.w === 'need' ? [['need', `❓ تحتاج مطابقة (${needN})`]] : []).map(([v, l]) => `<button data-v="${v}" class="${st.w === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="seg" id="fw">${[['all', 'الكل'], ['seen', 'شاهدته'], ['unseen', 'لم أشاهده'], ['list', 'قائمتي']].concat([['wu', `👁️⭐ شاهدته ولم أقيّمه (${fmtNum(wuN)})`], ['rated', `⭐ قيّمته (${fmtNum(ratedN)})`], ['unrated', `☆ لم أقيّمه (${fmtNum(unratedN)})`]]).concat(needN || st.w === 'need' ? [['need', `❓ تحتاج مطابقة (${needN})`]] : []).map(([v, l]) => `<button data-v="${v}" class="${st.w === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="seg" id="fview"><button data-v="grid" class="${st.view === 'grid' ? 'on' : ''}" title="بوسترات">🔲</button><button data-v="table" class="${st.view === 'table' ? 'on' : ''}" title="جدول">📋</button></div>
         <button class="btn sm" id="btnSel">☑️ تحديد</button>
         <span class="count" id="fcount"></span>
@@ -2094,7 +2097,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         (!st.year || App.year(it) === +st.year) &&
         (!st.qual || it.quality === st.qual) &&
         (!st.genre || App.genres(it).includes(st.genre)) &&
-        (st.w === 'all' || (st.w === 'seen' ? App.isWatched(it) : st.w === 'unseen' ? !App.isWatched(it) : st.w === 'need' ? App.needsMatch(it) : st.w === 'rate' ? App.needsRating(it) : st.w === 'rated' ? !!App.myRating(it) : st.w === 'unrated' ? !App.myRating(it) : !!User.list[it.id])));
+        (st.w === 'all' || (st.w === 'seen' ? App.isWatched(it) : st.w === 'unseen' ? !App.isWatched(it) : st.w === 'need' ? App.needsMatch(it) : st.w === 'rate' ? App.needsRating(it) : st.w === 'rated' ? !!App.myRating(it) : st.w === 'wu' ? App.watchedUnrated(it) : st.w === 'unrated' ? !App.myRating(it) : !!User.list[it.id])));
       list = App.sortItems(list, st.sort);
       $('#fcount').textContent = `${fmtNum(list.length)} ${s.tv ? 'مسلسل' : 'فيلم'}`;
       const g = $('#grid');
@@ -2142,7 +2145,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   /* ---------- MY LIST ---------- */
   Views.mylist = function (view) {
     const tab = App._mlTab || 'list';
-    const needR = App.items.filter(App.needsRating);
+    const needR = App.items.filter(App.watchedUnrated);
     const tabs = [['list', '📌 قائمتي'], ['seen', '✅ شاهدته'], ['prog', '▶️ قيد المشاهدة'], ['rated', '⭐ قيّمتها في IMDb'], ['needrate', `⭐ يحتاج تقييمي (${needR.length})`]];
     let arr;
     if (tab === 'list') arr = App.items.filter(it => User.list[it.id]).sort((a, b) => User.list[b.id] - User.list[a.id]);
